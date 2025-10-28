@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Tarjetas Emocionales con IA</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 3em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 40px;
+            font-size: 1.2em;
+        }
+
+        .stats {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .stats-item {
+            display: inline-block;
+            margin: 0 30px;
+        }
+
+        .stats-number {
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stats-label {
+            color: #666;
+            font-size: 1.1em;
+            margin-top: 5px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px 45px;
+            border-radius: 50px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .progress-container {
+            margin: 30px 0;
+            display: none;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 35px;
+            background: #e0e0e0;
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 25px;
+            margin-top: 30px;
+        }
+
+        .preview-item {
+            border: 3px solid #e0e0e0;
+            border-radius: 12px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .preview-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+            border-color: #667eea;
+        }
+
+        .preview-item img {
+            width: 100%;
+            display: block;
+        }
+
+        .preview-item-title {
+            padding: 12px;
+            background: #f8f9fa;
+            text-align: center;
+            font-weight: bold;
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        canvas {
+            display: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 25px;
+            color: #667eea;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .current-card {
+            margin-top: 10px;
+            color: #764ba2;
+            font-size: 1em;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 35px;
+            height: 35px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            border-left: 5px solid #667eea;
+        }
+
+        .info-box h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .info-box p {
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .warning-box {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .warning-box strong {
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Generador de Tarjetas Emocionales con IA</h1>
+        <p class="subtitle">Generación automática de 46 tarjetas con ilustraciones realistas de niños</p>
+
+        <div class="warning-box">
+            <strong>⏱️ IMPORTANTE:</strong> La generación con IA toma aproximadamente 15-20 minutos para las 46 tarjetas. ¡Ten paciencia!
+        </div>
+
+        <div class="info-box">
+            <h3>✨ Características:</h3>
+            <p>
+                • <strong>46 tarjetas</strong> con ilustraciones únicas de niños realizando las acciones descritas<br>
+                • <strong>Imágenes generadas por IA</strong> (Pollinations.ai) basadas en cada situación<br>
+                • Colores vibrantes según emoción (alegría, enojo, desagrado, miedo, sorpresa, tristeza)<br>
+                • Letras grandes y claras para fácil lectura<br>
+                • Descarga todo en un archivo ZIP comprimido
+            </p>
+        </div>
+
+        <div class="stats">
+            <div class="stats-item">
+                <div class="stats-number" id="totalCards">46</div>
+                <div class="stats-label">Tarjetas totales</div>
+            </div>
+            <div class="stats-item">
+                <div class="stats-number" id="generatedCards">0</div>
+                <div class="stats-label">Tarjetas generadas</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="generateBtn">🎨 Generar Todas las Tarjetas</button>
+            <button id="downloadBtn" disabled>📦 Descargar ZIP</button>
+        </div>
+
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <div>Generando imágenes con IA...</div>
+            <div class="current-card" id="currentCard"></div>
+        </div>
+
+        <div class="preview-grid" id="previewGrid"></div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const CARD_DATA = [
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"Lograste terminar un dibujo muy complejo. La profesora lo pone en la pared de la sala para que todos lo vean. Sientes gran orgullo y alegría.","PREGUNTAS":"¿Cómo recibes el elogio sin distraer la clase? ¿Qué significa para ti ser reconocido por tu esfuerzo?"},
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"Un compañero te cuenta que su familia se va de paseo. Sientes felicidad por él, pero también celos porque tú no puedes ir.","PREGUNTAS":"¿Cómo demuestras una alegría sincera a pesar de la envidia? ¿Qué es más importante: celebrar a un amigo o pensar en ti?"},
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"La profesora te nombra \"Monitor de la Sala\" por una semana. Te sientes muy feliz y poderoso, y quieres darle órdenes a todos.","PREGUNTAS":"¿Cómo ejerces tu nuevo rol con alegría y humildad? ¿Cómo te aseguras de respetar a tus compañeros?"},
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"Encontraste un viejo trabajo tuyo que pensabas que habías perdido. La alegría es enorme porque es un gran recuerdo.","PREGUNTAS":"¿Cómo celebras una \"recuperación\" o un recuerdo? ¿Por qué la alegría por un recuerdo es tan fuerte?"},
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"En el bus escolar, un niño hace un chiste que te da mucha risa. Sientes una alegría contagiosa, pero el conductor pide silencio.","PREGUNTAS":"¿Cómo controlas la alegría que es contagiosa? ¿Qué haces con esa risa para no faltar a la regla?"},
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"El profesor te felicita en privado por tu esfuerzo. Te sientes tan feliz que quieres contárselo a todos en el bus escolar, hablando muy fuerte.","PREGUNTAS":"¿Cómo disfrutas de tu logro sin molestar a los demás con tu ruido? ¿Qué harías para compartir esa alegría de forma más personal con un amigo?"},
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"Después de muchos intentos, logras resolver un ejercicio muy complicado en el pizarrón. Sientes una satisfacción enorme y empiezas a aplaudirte a ti mismo.","PREGUNTAS":"¿Cómo celebras tu inteligencia y esfuerzo sin parecer arrogante? ¿Qué significa para ti que la alegría es el resultado del trabajo duro?"},
+            {"color":"amarillo","EMOCIÓN":"ALEGRÍA","PROBLEMA":"Un compañero que no te cae bien se acerca y te hace un cumplido muy sincero sobre tu ropa. Te sorprende y te alegra mucho.","PREGUNTAS":"¿Cómo usas esa alegría para cambiar tu actitud hacia ese compañero? ¿Qué aprendes de la alegría que viene de una fuente inesperada?"},
+            {"color":"rojo","EMOCIÓN":"ENOJO","PROBLEMA":"Un compañero interrumpe tu presentación constantemente con comentarios tontos y te hace quedar mal. Te da mucho enojo su falta de respeto.","PREGUNTAS":"¿Cómo pones un límite a su conducta disruptiva sin gritar? ¿A quién le pides ayuda para que se respete tu turno?"},
+            {"color":"rojo","EMOCIÓN":"ENOJO","PROBLEMA":"Un amigo te delata por error con la profesora por algo que no hiciste. Sientes traición y un gran enfado hacia él.","PREGUNTAS":"¿Cómo separas tu rabia de la amistad? ¿Qué le preguntas para entender por qué te delató?"},
+            {"color":"rojo","EMOCIÓN":"ENOJO","PROBLEMA":"Alguien escribió con lápiz en tu libro de texto, arruinándolo. Sientes rabia por la falta de cuidado y respeto a tu propiedad.","PREGUNTAS":"¿Cómo reaccionas ante el daño a tu propiedad? ¿Qué le harías hacer al culpable para que repare el daño?"},
+            {"color":"rojo","EMOCIÓN":"ENOJO","PROBLEMA":"Tienes que compartir los materiales de arte con un compañero, y él usa todos los colores que tú querías y no te deja nada. Sientes frustración y enojo.","PREGUNTAS":"¿Cómo negocias los turnos de uso? ¿Cómo te pones de acuerdo para que haya respeto en el uso de materiales compartidos?"},
+            {"color":"rojo","EMOCIÓN":"ENOJO","PROBLEMA":"Un grupo de compañeros hace un ruido constante en la sala que te impide concentrarte en la prueba. Sientes ira porque afectan tu nota.","PREGUNTAS":"¿Cómo pides silencio sin enojarte con ellos? ¿Por qué es importante respetar la concentración de los demás?"},
+            {"color":"rojo","EMOCIÓN":"ENOJO","PROBLEMA":"Después de un largo debate en clase, un compañero te grita que tu idea es estúpida. Te enojas mucho por el insulto.","PREGUNTAS":"¿Cómo defiendes tu idea sin caer en la agresión? ¿Cómo manejas el enojo cuando atacan tus opiniones?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"Un compañero se acerca mucho y te habla con el aliento muy fuerte. Sientes desagrado por la cercanía y el olor.","PREGUNTAS":"¿Cómo te alejas sutilmente sin hacerlo sentir mal? ¿Qué te enseña el desagrado sobre los límites del espacio personal?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"En la sala, ves que un compañero tira su basura debajo de su puesto y no en el basurero. Te da asco la falta de higiene y el desorden.","PREGUNTAS":"¿Cómo puedes animar a esa persona a ser más limpio sin avergonzarlo? ¿Qué te provoca más repulsión: la basura o la falta de respeto a la sala?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"Te obligan a formar equipo con un compañero que siempre se hurga la nariz. Te da mucho asco trabajar a su lado.","PREGUNTAS":"¿Cómo te enfocas en el trabajo sin dejar que el desagrado te distraiga? ¿Qué estrategias de manejo de asco puedes usar?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"La comida que te sirve el casino hoy tiene una textura viscosa y un color raro. Sientes asco y no quieres probarla.","PREGUNTAS":"¿Qué haces para negociar con el encargado del casino? ¿Cómo explicas tu desagrado por la comida sin ofender?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"Un compañero tiene la costumbre de tocar o palmear a todos en la espalda. Te da desagrado que te toque y te incomoda mucho.","PREGUNTAS":"¿Cómo pones un límite verbal (una \"barrera\") a esa persona para que no te toque? ¿Por qué es importante el desagrado para proteger tu espacio personal?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"El olor del pegamento que usa un compañero en un proyecto te resulta tan fuerte y desagradable que te duele la cabeza.","PREGUNTAS":"¿Cómo comunicas la incomodidad de un olor a la persona o al profesor? ¿Qué solución temporal (alejarte, ventilar) buscas?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"Ves a un grupo de compañeros haciendo \"bullying\" o burla cruel a otro niño. Sientes un fuerte desagrado por ese tipo de comportamiento.","PREGUNTAS":"¿Por qué ese comportamiento te causa repulsión moral? ¿Cómo usas ese sentimiento para tomar acción (avisar, intervenir)?"},
+            {"color":"verde","EMOCIÓN":"DESAGRADO","PROBLEMA":"Un compañero tomando crédito por el trabajo de otro, presentándolo como suyo en clase. Sientes un fuerte desagrado y repulsión por la mentira y la falta de honestidad.","PREGUNTAS":"¿Por qué te causa repulsión la trampa? ¿A quién le puedes contar la verdad para resolver la situación sin acusarlo delante de todos?"},
+            {"color":"morado o violeta","EMOCIÓN":"MIEDO","PROBLEMA":"Un compañero mayor te reta a saltar una reja alta en el colegio. Tienes mucho miedo de caerte y lastimarte.","PREGUNTAS":"¿Cómo dices \"no\" de manera firme y valiente? ¿Qué es más importante: tu seguridad o la opinión de un compañero?"},
+            {"color":"morado o violeta","EMOCIÓN":"MIEDO","PROBLEMA":"Tienes que ir a la sala de profesores a buscar algo solo. Te da miedo entrar porque te sientes intimidado por los adultos.","PREGUNTAS":"¿Qué pasos mentales das antes de tocar la puerta? ¿Cómo te recuerdas que los profesores están ahí para ayudarte?"},
+            {"color":"morado o violeta","EMOCIÓN":"MIEDO","PROBLEMA":"La profesora te pregunta algo en voz alta y no sabes la respuesta. Tienes miedo de decir algo incorrecto y que todos se rían.","PREGUNTAS":"¿Por qué no pasa nada por equivocarse? ¿Qué dirías para ganar tiempo y pensar o pedir ayuda?"},
+            {"color":"morado o violeta","EMOCIÓN":"MIEDO","PROBLEMA":"Escuchas un rumor en el colegio de que un niño será expulsado por un error. Sientes miedo de cometer un error parecido y tener problemas.","PREGUNTAS":"¿Cómo distingues el rumor de la realidad? ¿Qué harías para verificar las reglas y sentirte más seguro?"},
+            {"color":"morado o violeta","EMOCIÓN":"MIEDO","PROBLEMA":"Te das cuenta de que dejaste tu mochila con tu celular y las llaves en el patio y ahora es de noche. Te da miedo que te la roben o perderla.","PREGUNTAS":"¿Qué plan de acción inmediato diseñas para recuperarla? ¿Cómo usas el miedo para actuar de forma rápida e inteligente?"},
+            {"color":"morado o violeta","EMOCIÓN":"MIEDO","PROBLEMA":"Tienes que participar en un debate sobre un tema en el que no estás seguro de tu opinión. Tienes miedo de que te contradigan.","PREGUNTAS":"¿Cómo te preparas para el debate para reducir tu miedo? ¿Qué haces si alguien tiene una idea mejor que la tuya?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"Estás en el patio y, de repente, aterriza una bandada de pájaros exóticos que nunca antes habías visto. Te quedas asombrado.","PREGUNTAS":"¿Cómo usas el asombro para observar el entorno? ¿Qué haces para no asustar a los animales con tu reacción?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"El profesor te entrega la prueba pensando que reprobaste, pero al abrirla ves que tiene una nota perfecta. Te sorprende mucho.","PREGUNTAS":"¿Cómo reaccionas ante la sorpresa de tu éxito? ¿Qué sientes en tu cuerpo con ese cambio de emoción?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"En la sala de computación, abres un programa y descubres una carpeta con mensajes secretos de un compañero. Te sorprende el descubrimiento.","PREGUNTAS":"¿Cómo manejas una sorpresa que involucra la privacidad de otro? ¿Qué haces con la información que no te correspondía ver?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"El director anuncia por alto parlante que la próxima semana el colegio cambiará de nombre o de colores. La noticia te sorprende mucho.","PREGUNTAS":"¿Cómo gestionas el cambio inesperado? ¿Cómo puedes hacer preguntas para entender la razón del cambio?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"El profesor, que siempre usa la misma ropa, aparece un día disfrazado de un personaje de cuento. Te quedas sin habla por lo inesperado.","PREGUNTAS":"¿Cómo reaccionas ante la sorpresa de ver a una figura de autoridad en un rol diferente? ¿Cómo usas esa sorpresa para participar con más entusiasmo?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"Un compañero que acaba de llegar de otro país te enseña un objeto cultural que nunca habías visto ni imaginado. Te quedas maravillado y sorprendido.","PREGUNTAS":"¿Cómo usas la sorpresa para aprender y preguntar con respeto? ¿Qué haces para demostrarle tu interés en su cultura?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"Estás en el patio y, de repente, suena una alarma que no es la del recreo ni la de incendio, sino una melodía extraña y desconocida. Te detienes en seco, confundido.","PREGUNTAS":"¿Cómo reaccionas ante un evento sonoro inesperado? ¿Cómo te pones de acuerdo con tus compañeros para saber qué hacer?"},
+            {"color":"naranjo","EMOCIÓN":"SORPRESA","PROBLEMA":"Pensabas que habías reprobado un examen que era muy difícil, pero al recibir la nota, descubres que tienes la calificación más alta de toda la clase. La sorpresa te deja en shock.","PREGUNTAS":"¿Qué sientes en tu cuerpo ante una sorpresa tan positiva? ¿Cómo verificas si la nota es correcta? ¿Qué haces con esta alegría inesperada?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Tu profesora, a quien querías mucho, anuncia que debe irse del colegio. Sientes mucha pena por su partida.","PREGUNTAS":"¿Cómo le demuestras tu aprecio a pesar de la tristeza? ¿Qué haces para recordar su impacto positivo?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Estás jugando en el recreo y te das cuenta de que nadie te eligió para su equipo. Te sientes excluido y un poco triste.","PREGUNTAS":"¿Cómo gestionas esa tristeza (buscar un amigo, hacer otra actividad)? ¿Cómo le haces saber a los demás que quieres jugar?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Un dibujo o trabajo tuyo que querías guardar se arruga y se daña en tu mochila. Sientes frustración y tristeza por el esfuerzo perdido.","PREGUNTAS":"¿Cómo usas la tristeza para decidir si vale la pena arreglarlo o si debes comenzar de nuevo? ¿Qué haces para ser más cuidadoso con tus trabajos?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Querías ganar el sorteo de un libro en clase, pero el ganador fue el compañero que ya tiene más libros. Sientes envidia y tristeza difíciles de manejar.","PREGUNTAS":"¿Por qué sientes envidia en lugar de alegría por tu compañero? ¿Cómo superas la tristeza de no haber ganado, felicitando al ganador?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Has pasado días construyendo una maqueta para la clase, pero cuando la terminas te das cuenta de que no es tan buena como la de tus compañeros. Sientes desánimo y tristeza por tu esfuerzo.","PREGUNTAS":"¿Cómo te recuerdas a ti mismo el valor de tu propio esfuerzo, más allá de la comparación? ¿Qué le dirías a esa vocecita triste que te dice que no sirves?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Organizaste una actividad o un juego en el recreo, pero nadie quiso participar. Te sientes rechazado y muy triste porque tu idea no funcionó.","PREGUNTAS":"¿Cómo manejas la decepción de que tu plan no haya sido aceptado? ¿Qué haces con tu tristeza para buscar otra actividad o invitar a un solo amigo?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Tu sándwich favorito para el almuerzo se cae al suelo en el recreo y ya no puedes comerlo. Sientes una pena momentánea por esa pequeña pérdida.","PREGUNTAS":"¿Cómo superas una pequeña frustración alimentaria (buscar otra opción, aceptar lo que hay)? ¿Qué haces para evitar que un incidente pequeño arruine el resto del día?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Un compañero de tu equipo te saca de la línea de juego en el recreo. Sientes enojo, pero también mucha tristeza por la exclusión.","PREGUNTAS":"¿Cómo te comunicas con tu equipo para que te incluyan? ¿Cómo usas tu voz para expresar lo que sientes sin pelear?"},
+            {"color":"azul","EMOCIÓN":"TRISTEZA","PROBLEMA":"Querías contar una historia muy divertida en la ronda de participación, pero el timbre sonó y la profesora terminó la actividad. Sientes frustración y tristeza por no haber participado.","PREGUNTAS":"¿Cómo hablas con la profesora para pedir contarla en otro momento? ¿Cómo te consuelas de una frustración menor?"}
+        ];
+
+        let generatedImages = [];
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const previewGrid = document.getElementById('previewGrid');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const generatedCards = document.getElementById('generatedCards');
+        const loading = document.getElementById('loading');
+        const currentCard = document.getElementById('currentCard');
+
+        generateBtn.addEventListener('click', generateAllImages);
+        downloadBtn.addEventListener('click', downloadZip);
+
+        async function generateAllImages() {
+            generateBtn.disabled = true;
+            downloadBtn.disabled = true;
+            previewGrid.innerHTML = '';
+            generatedImages = [];
+            progressContainer.style.display = 'block';
+            loading.style.display = 'block';
+
+            for (let i = 0; i < CARD_DATA.length; i++) {
+                const row = CARD_DATA[i];
+                currentCard.textContent = `Generando tarjeta ${i + 1}/46: ${row.EMOCIÓN}`;
+                
+                await generateImage(row, i);
+                
+                const progress = Math.round(((i + 1) / CARD_DATA.length) * 100);
+                progressFill.style.width = progress + '%';
+                progressFill.textContent = progress + '%';
+                generatedCards.textContent = i + 1;
+
+                // Pausa entre tarjetas
+                await new Promise(resolve => setTimeout(resolve, 500));
+            }
+
+            loading.style.display = 'none';
+            downloadBtn.disabled = false;
+            alert('✅ ¡Todas las 46 tarjetas han sido generadas! Ahora puedes descargar el ZIP.');
+        }
+
+        async function generateImage(row, index) {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+
+            const width = 800;
+            const height = 1000;
+            canvas.width = width;
+            canvas.height = height;
+
+            // Color de fondo
+            const backgroundColor = getColorHex(row.color);
+            ctx.fillStyle = backgroundColor;
+            ctx.fillRect(0, 0, width, height);
+
+            // Borde decorativo
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(10, 10, width - 20, height - 20);
+
+            // Título de la emoción
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 72px Arial';
+            ctx.textAlign = 'center';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+            ctx.shadowBlur = 8;
+            ctx.fillText(row['EMOCIÓN'] || '', width / 2, 90);
+            ctx.shadowBlur = 0;
+
+            // Texto del problema
+            ctx.fillStyle = '#333333';
+            ctx.font = 'bold 28px Arial';
+            const problemText = row['PROBLEMA'] || '';
+            wrapText(ctx, problemText, width / 2, 155, width - 100, 36);
+
+            // Área para la ilustración
+            const illustrationY = 340;
+            const illustrationHeight = 400;
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            ctx.fillRect(40, illustrationY, width - 80, illustrationHeight);
+            
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(40, illustrationY, width - 80, illustrationHeight);
+
+            // Generar ilustración con IA
+            await drawAIIllustration(ctx, row, 40, illustrationY, width - 80, illustrationHeight, index);
+
+            // Preguntas guía
+            ctx.fillStyle = '#333333';
+            ctx.font = 'bold 30px Arial';
+            const questions = row['PREGUNTAS'] || '';
+            wrapText(ctx, questions, width / 2, illustrationY + illustrationHeight + 65, width - 100, 38);
+
+            // Número de tarjeta
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            ctx.font = 'bold 32px Arial';
+            ctx.textAlign = 'right';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 5;
+            ctx.fillText(`#${index + 1}`, width - 35, height - 35);
+            ctx.shadowBlur = 0;
+
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            const url = URL.createObjectURL(blob);
+
+            generatedImages.push({
+                blob: blob,
+                name: `tarjeta_${String(index + 1).padStart(2, '0')}_${sanitizeFilename(row['EMOCIÓN'])}.png`
+            });
+
+            const previewItem = document.createElement('div');
+            previewItem.className = 'preview-item';
+            previewItem.innerHTML = `
+                <img src="${url}" alt="Tarjeta ${index + 1}">
+                <div class="preview-item-title">${row['EMOCIÓN']} #${index + 1}</div>
+            `;
+            previewGrid.appendChild(previewItem);
+        }
+
+        async function drawAIIllustration(ctx, row, x, y, w, h, index) {
+            const problema = row['PROBLEMA'] || '';
+            const emotion = row['EMOCIÓN'] || '';
+            
+            // Crear prompt MUY específico para niños realizando acciones
+            const prompt = `A cartoon style illustration of a child or student: ${problema}. Emotion: ${emotion}. School setting, bright colors, friendly children's book style, no text, single scene`;
+            
+            const encodedPrompt = encodeURIComponent(prompt);
+            
+            // Probar diferentes servicios de IA de manera secuencial
+            const imageUrls = [
+                `https://image.pollinations.ai/prompt/${encodedPrompt}?width=720&height=400&seed=${index}&nologo=true&model=flux`,
+                `https://pollinations.ai/p/${encodedPrompt}?width=720&height=400&seed=${index}&nologo=true`,
+                `https://image.pollinations.ai/prompt/${encodedPrompt}?width=720&height=400&nologo=true`
+            ];
+            
+            for (let urlIndex = 0; urlIndex < imageUrls.length; urlIndex++) {
+                try {
+                    const success = await loadImageFromUrl(ctx, imageUrls[urlIndex], x, y, w, h);
+                    if (success) {
+                        console.log(`✅ Imagen ${index + 1} cargada exitosamente con URL ${urlIndex + 1}`);
+                        return; // Imagen cargada exitosamente
+                    }
+                } catch (error) {
+                    console.warn(`⚠️ Intento ${urlIndex + 1} falló para imagen ${index + 1}:`, error);
+                }
+            }
+            
+            // Si todos los intentos fallaron, usar respaldo
+            console.error(`❌ Todos los intentos fallaron para imagen ${index + 1}, usando respaldo`);
+            drawFallbackIllustration(ctx, row, x, y, w, h);
+        }
+
+        function loadImageFromUrl(ctx, url, x, y, w, h) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                
+                let resolved = false;
+                
+                img.onload = () => {
+                    if (resolved) return;
+                    resolved = true;
+                    
+                    try {
+                        // Dibujar imagen centrada
+                        const scale = Math.min(w / img.width, h / img.height);
+                        const scaledWidth = img.width * scale;
+                        const scaledHeight = img.height * scale;
+                        const imgX = x + (w - scaledWidth) / 2;
+                        const imgY = y + (h - scaledHeight) / 2;
+                        
+                        ctx.drawImage(img, imgX, imgY, scaledWidth, scaledHeight);
+                        resolve(true);
+                    } catch (error) {
+                        console.error('Error al dibujar imagen:', error);
+                        resolve(false);
+                    }
+                };
+                
+                img.onerror = () => {
+                    if (resolved) return;
+                    resolved = true;
+                    resolve(false);
+                };
+                
+                // Timeout de 20 segundos
+                setTimeout(() => {
+                    if (resolved) return;
+                    resolved = true;
+                    resolve(false);
+                }, 20000);
+                
+                img.src = url;
+            });
+        }
+
+        function drawFallbackIllustration(ctx, row, x, y, w, h) {
+            const emotion = row['EMOCIÓN']?.toUpperCase() || '';
+            const centerX = x + w / 2;
+            const centerY = y + h / 2;
+
+            ctx.save();
+
+            const emojiMap = {
+                'ALEGRÍA': '😊',
+                'ENOJO': '😠',
+                'DESAGRADO': '🤢',
+                'MIEDO': '😰',
+                'SORPRESA': '😮',
+                'TRISTEZA': '😢'
+            };
+
+            ctx.font = '200px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(emojiMap[emotion] || '😊', centerX, centerY);
+
+            ctx.restore();
+        }
+
+        function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+            const words = text.split(' ');
+            let line = '';
+            const lines = [];
+
+            for (let i = 0; i < words.length; i++) {
+                const testLine = line + words[i] + ' ';
+                const metrics = ctx.measureText(testLine);
+                
+                if (metrics.width > maxWidth && i > 0) {
+                    lines.push(line);
+                    line = words[i] + ' ';
+                } else {
+                    line = testLine;
+                }
+            }
+            lines.push(line);
+
+            ctx.textAlign = 'center';
+            for (let j = 0; j < lines.length; j++) {
+                ctx.fillText(lines[j], x, y + (j * lineHeight));
+            }
+        }
+
+        function getColorHex(colorName) {
+            const colors = {
+                'amarillo': '#FFD700',
+                'rojo': '#FF6B6B',
+                'azul': '#87CEEB',
+                'verde': '#90EE90',
+                'naranja': '#FFA500',
+                'naranjo': '#FFA500',
+                'morado': '#9370DB',
+                'violeta': '#9370DB',
+                'morado o violeta': '#9370DB',
+                'rosa': '#FFB6C1',
+                'celeste': '#87CEEB',
+                'gris': '#B2BEC3'
+            };
+            return colors[colorName?.toLowerCase()] || '#FFD700';
+        }
+
+        function sanitizeFilename(str) {
+            return str.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+        }
+
+        async function downloadZip() {
+            if (generatedImages.length === 0) {
+                alert('No hay imágenes para descargar');
+                return;
+            }
+
+            downloadBtn.disabled = true;
+            downloadBtn.textContent = '📦 Creando ZIP...';
+
+            const zip = new JSZip();
+            const folder = zip.folder('tarjetas_emocionales');
+
+            for (const img of generatedImages) {
+                folder.file(img.name, img.blob);
+            }
+
+            const zipBlob = await zip.generateAsync({ 
+                type: 'blob',
+                compression: "DEFLATE",
+                compressionOptions: { level: 6 }
+            });
+            
+            saveAs(zipBlob, 'tarjetas_emocionales_46.zip');
+
+            downloadBtn.disabled = false;
+            downloadBtn.textContent = '📦 Descargar ZIP';
+            alert('✅ ¡ZIP descargado con las 46 tarjetas!');
+        }
+    </script>
+</body>
+</html>
